@@ -1,91 +1,55 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo, FC, ChangeEvent } from "react";
+import { getAdvocates } from "./api-calls/Advocates/getAdvocates";
+import { Search } from "./components/Search/Search";
+import { AdvocateTable } from "./components/AdvocateTable/AdvocateTable";
+import { IAdvocate } from "./interfaces/IAdvocate";
 
-export default function Home() {
-  const [advocates, setAdvocates] = useState([]);
-  const [filteredAdvocates, setFilteredAdvocates] = useState([]);
+const Home: FC = () => {
+  const [advocates, setAdvocates] = useState<IAdvocate[]>([]);
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
-    console.log("fetching advocates...");
-    fetch("/api/advocates").then((response) => {
-      response.json().then((jsonResponse) => {
-        setAdvocates(jsonResponse.data);
-        setFilteredAdvocates(jsonResponse.data);
-      });
-    });
+    const loadAdvocates = async () => {
+        const result = await getAdvocates();
+        setAdvocates(result.data);
+    };
+
+    loadAdvocates();
   }, []);
 
-  const onChange = (e) => {
-    const searchTerm = e.target.value;
+  const filteredAdvocates = useMemo(() => {
+    const char = query.toLowerCase();
 
-    document.getElementById("search-term").innerHTML = searchTerm;
+    return advocates.filter(person =>
+      [person.firstName, 
+       person.lastName, 
+       person.city, 
+       person.degree, 
+       person.yearsOfExperience.toString(), 
+       person.specialties.join(" ")]
+        .some(field => field.toLowerCase().includes(char))
+    );
+  }, [query]);
 
-    console.log("filtering advocates...");
-    const filteredAdvocates = advocates.filter((advocate) => {
-      return (
-        advocate.firstName.includes(searchTerm) ||
-        advocate.lastName.includes(searchTerm) ||
-        advocate.city.includes(searchTerm) ||
-        advocate.degree.includes(searchTerm) ||
-        advocate.specialties.includes(searchTerm) ||
-        advocate.yearsOfExperience.includes(searchTerm)
-      );
-    });
-
-    setFilteredAdvocates(filteredAdvocates);
-  };
-
-  const onClick = () => {
-    console.log(advocates);
-    setFilteredAdvocates(advocates);
+  const onReset = () => {
+    setQuery("");
   };
 
   return (
     <main style={{ margin: "24px" }}>
-      <h1>Solace Advocates</h1>
-      <br />
-      <br />
-      <div>
-        <p>Search</p>
-        <p>
-          Searching for: <span id="search-term"></span>
-        </p>
-        <input style={{ border: "1px solid black" }} onChange={onChange} />
-        <button onClick={onClick}>Reset Search</button>
-      </div>
-      <br />
-      <br />
-      <table>
-        <thead>
-          <th>First Name</th>
-          <th>Last Name</th>
-          <th>City</th>
-          <th>Degree</th>
-          <th>Specialties</th>
-          <th>Years of Experience</th>
-          <th>Phone Number</th>
-        </thead>
-        <tbody>
-          {filteredAdvocates.map((advocate) => {
-            return (
-              <tr>
-                <td>{advocate.firstName}</td>
-                <td>{advocate.lastName}</td>
-                <td>{advocate.city}</td>
-                <td>{advocate.degree}</td>
-                <td>
-                  {advocate.specialties.map((s) => (
-                    <div>{s}</div>
-                  ))}
-                </td>
-                <td>{advocate.yearsOfExperience}</td>
-                <td>{advocate.phoneNumber}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <h1 className="mb-10 text-[40px] font-bold" >Solace Advocates</h1>
+      <Search query={query} title='Advocate Search' onChange={(e: ChangeEvent<HTMLInputElement>) => setQuery(e.target.value)} onReset={onReset} />
+      <AdvocateTable filteredAdvocates={filteredAdvocates} />
     </main>
   );
 }
+
+// Home.getInitialProps = async() => {
+//   const response = await fetch("/api/advocates");
+//   const data = await response.json();
+//   return { data: data }
+// }
+
+export default Home;
